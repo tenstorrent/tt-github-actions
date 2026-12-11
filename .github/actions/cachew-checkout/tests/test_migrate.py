@@ -858,6 +858,23 @@ class RepositoryTests(unittest.TestCase):
         self.assertIn("tools-extra/x/action.yml", out)
         self.assertNotIn("tools/x/action.yml", out)
 
+    def test_the_actions_own_fallback_checkout_is_left_plain(self):
+        # The action's fallback actions/checkout step must not become a call to
+        # cachew-checkout itself; other composite actions are still migrated.
+        own = ".github/actions/cachew-checkout/action.yml"
+        other = ".github/actions/other/action.yml"
+        text = f"runs:\n  using: composite\n  steps:\n    - uses: {PLAIN}\n"
+        for name in (own, other):
+            (self.root / name).parent.mkdir(parents=True, exist_ok=True)
+            (self.root / name).write_text(text)
+        subprocess.run(["git", "-C", str(self.root), "add", "-A"], check=True)
+        self.assertEqual(self.run_main("--write")[0], 0)
+        self.assertEqual(self.read(own), text)
+        self.assertIn(PINNED, self.read(other))
+        self.assertEqual(self.run_main("--write", str(self.root / own))[0], 0)
+        self.assertEqual(self.read(own), text)
+        self.assertEqual(self.run_main("--verify-pins")[0], 0)
+
     def test_a_config_that_is_not_an_object_is_reported_in_every_mode(self):
         for text in ("[]", "5", "null", '"x"', "\udcff"):
             for mode in ("--check", "--write", "--verify-pins"):

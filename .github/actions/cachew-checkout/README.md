@@ -477,7 +477,10 @@ plain `actions/checkout` where cachew can never serve the checkout:
   `action_sha`: set the pin in the `.md` source and recompile with
   `gh aw compile`;
 - paths under an `exclude` entry, a directory (`tools` excludes `tools/`, not
-  `tools-extra/`) or a single file.
+  `tools-extra/`) or a single file;
+- this action's own directory, `.github/actions/cachew-checkout`, whose
+  fallback `actions/checkout` step would otherwise become a call to itself.
+  Add any copy kept elsewhere to `exclude`. `--verify-pins` still reads it;
 - files under a `.github` directory other than the repository root's (a
   test fixture or vendored repository): GitHub does not run them.
 

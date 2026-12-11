@@ -49,7 +49,11 @@ as plain actions/checkout on purpose:
     runs it: set the pin in the .md source and recompile;
   * paths under a configured "exclude" directory, or that file (e.g. vendored
     trees whose workflows run in another repository). `tools` excludes tools/,
-    not tools-extra/.
+    not tools-extra/;
+  * this action's own directory (.github/actions/cachew-checkout), whose
+    fallback actions/checkout step must stay plain: cachew-checkout calling
+    itself would recurse. Exclude a copy kept anywhere else. --verify-pins
+    still reads it.
 """
 
 import argparse
@@ -196,9 +200,14 @@ def under(relative, prefixes):
     return any(relative == prefix.rstrip("/") or relative.startswith(prefix.rstrip("/") + "/") for prefix in prefixes)
 
 
+# This action's directory in a repository: in tenstorrent/tt-github-actions, or a
+# copy a consumer keeps (`uses: ./.github/actions/cachew-checkout`).
+IMPLEMENTATION = ".github/actions/cachew-checkout"
+
+
 def excluded(path, prefixes=()):
     relative = path.as_posix()
-    if under(relative, prefixes) or generated(path):
+    if under(relative, prefixes) or under(relative, (IMPLEMENTATION,)) or generated(path):
         return True
     return path.suffix.lower() == ".md"
 
