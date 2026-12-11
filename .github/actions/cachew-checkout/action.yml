@@ -126,6 +126,7 @@ runs:
         (steps.mode.outputs.cachew == 'auto' && runner.environment == 'self-hosted'))
       shell: bash
       env:
+        PYTHONDONTWRITEBYTECODE: '1'
         CACHEW_CACHEW_URL: ${{ inputs.cachew-url }}
         CACHEW_TEST_ALLOW_LOOPBACK_HTTP: ''
         CACHEW_CACHEW_HEALTH_TIMEOUT: ${{ inputs.cachew-health-timeout }}
@@ -225,6 +226,7 @@ runs:
       if: always() && steps.session.outputs.restore-global != ''
       shell: bash
       env:
+        PYTHONDONTWRITEBYTECODE: '1'
         CACHEW_RESTORE_GLOBAL: ${{ steps.session.outputs.restore-global }}
         CACHEW_RESTORE_FROM: ${{ steps.session.outputs.restore-from }}
         CACHEW_RESTORE_SAFE_DIRECTORIES: ${{ steps.session.outputs.restore-safe-directories }}
@@ -239,6 +241,7 @@ runs:
       if: always() && steps.session.outputs.ready == 'true'
       shell: bash
       env:
+        PYTHONDONTWRITEBYTECODE: '1'
         # After a refused input the cache stays off for whatever still runs in the job.
         CACHEW_AVAILABLE: ${{ steps.cachew.outputs.security-violation == 'true' && 'false' || steps.cachew.outputs.available || 'unknown' }}
         CACHEW_SELECTED_URL: ${{ steps.cachew.outputs.cache-url }}

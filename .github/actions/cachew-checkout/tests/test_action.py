@@ -220,6 +220,13 @@ class RunnerGateTests(unittest.TestCase):
         self.assertNotIn("\n      env:", self.checkout["raw"])
         self.assertIn("actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1", self.checkout["uses"])
 
+    def test_steps_that_import_checkout_write_no_bytecode(self):
+        importing = [step for step in steps() if "session.py" in step.get("run", "")]
+        self.assertEqual([step["id"] for step in importing], ["session", "restore", "configure"])
+        for step in importing:
+            with self.subTest(step=step["id"]):
+                self.assertIn("\n        PYTHONDONTWRITEBYTECODE: '1'\n", step["raw"])
+
     def test_outputs_default_to_false_when_cachew_is_skipped(self):
         self.assertEqual(output("cachew-configured"), "${{ steps.configure.outputs.configured || 'false' }}")
         self.assertEqual(output("cachew-checked-out"), "${{ steps.cachew.outputs.checked-out || 'false' }}")
