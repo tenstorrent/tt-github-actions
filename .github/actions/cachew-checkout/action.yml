@@ -149,6 +149,8 @@ runs:
       # is the only pin. There is no post step; the runner empties RUNNER_TEMP,
       # and with it the session, when the job completes. Once a session exists,
       # CACHEW_PYTHON is the interpreter its Git wrapper already depends on.
+      # Every later step falls back to python3 as this one does, so a step
+      # never depends on prepare's GITHUB_ENV write having reached it.
       run: |
         "${CACHEW_PYTHON:-python3}" "$GITHUB_ACTION_PATH/session.py" prepare || {
           echo "Python 3.10+ unavailable; using standard checkout only."
@@ -186,7 +188,7 @@ runs:
         CACHEW_TEST_ALLOW_LOOPBACK_HTTP: ''
         CACHEW_CACHEW_HEALTH_TIMEOUT: ${{ inputs.cachew-health-timeout }}
         CACHEW_CACHEW_FETCH_TIMEOUT: ${{ inputs.cachew-fetch-timeout }}
-      run: '"$CACHEW_PYTHON" "$CACHEW_ACTION_PATH/checkout.py" || echo "Cachew checkout unavailable; continuing with upstream checkout."'
+      run: '"${CACHEW_PYTHON:-python3}" "$CACHEW_ACTION_PATH/checkout.py" || echo "Cachew checkout unavailable; continuing with upstream checkout."'
     # An input that only makes sense as an attack (injection, path traversal, an
     # untrusted token destination) has no fallback: the scripts above already
     # posted the error annotation, and the job stops before any checkout.
@@ -238,7 +240,7 @@ runs:
         CACHEW_RESTORE_SAFE_DIRECTORIES: ${{ steps.session.outputs.restore-safe-directories }}
       # Without Python, later steps still get the job's file back.
       run: |
-        "$CACHEW_PYTHON" "$GITHUB_ACTION_PATH/session.py" restore ||
+        "${CACHEW_PYTHON:-python3}" "$GITHUB_ACTION_PATH/session.py" restore ||
           printf 'GIT_CONFIG_GLOBAL=%s\n' "$CACHEW_RESTORE_GLOBAL" >>"$GITHUB_ENV"
     - name: Configure job-global cachew Git transport
       id: configure
@@ -262,4 +264,4 @@ runs:
         CACHEW_PERSIST_CREDENTIALS: ${{ inputs.persist-credentials }}
         # A checkout that failed or was refused leaves no token for the cache.
         CACHEW_CHECKED_OUT: ${{ steps.cachew.outputs.checked-out == 'true' || steps.checkout.outcome == 'success' }}
-      run: '"$CACHEW_PYTHON" "$GITHUB_ACTION_PATH/session.py" activate'
+      run: '"${CACHEW_PYTHON:-python3}" "$GITHUB_ACTION_PATH/session.py" activate'

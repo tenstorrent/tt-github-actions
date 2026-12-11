@@ -964,11 +964,14 @@ def activate(environ):
                 entries += auth_entries(cached, header)
                 if not cached.endswith(".git"):
                     entries += auth_entries(cached + ".git", header)
-        # Recorded first, so a partial failure is still removed by the next cleanup.
+        # Recorded first, so a partial failure is still removed by the next cleanup,
+        # and active with them: a step stopped anywhere after this write (killed,
+        # or an error while pinning partial clones) leaves the keys to the
+        # wrapper's retry and TLS safeguards, never to Git run directly.
         state["managed"] = [list(entry) for entry in entries]
+        state["active"] = True
         write_state(session, state)
         append_locked(global_config, render(entries))
-        state["active"] = True
         # Partial clones the wrapper never saw (an earlier step's filtered
         # checkout or clone, or one a self-hosted runner kept from an earlier
         # job) would now send their lazy fetches through the new rewrite.

@@ -251,6 +251,27 @@ class RunnerGateTests(unittest.TestCase):
         self.assertIn('"$GITHUB_ACTION_PATH/session.py" prepare', self.session["run"])
         self.assertFalse((ACTION.parent / "session").exists())
 
+    def test_every_python_step_falls_back_to_python3_as_prepare_does(self):
+        # prepare writes CACHEW_PYTHON to GITHUB_ENV; no later step may expand it
+        # unset, or the first checkout of a job could never run checkout.py.
+        for step in self.steps:
+            run = script(step) if "run" in step else ""
+            if ".py" in run:
+                with self.subTest(step=step["id"]):
+                    self.assertNotIn('"$CACHEW_PYTHON"', run)
+                    self.assertIn('"${CACHEW_PYTHON:-python3}"', run)
+        cachew = next(step for step in self.steps if step.get("id") == "cachew")
+        with tempfile.TemporaryDirectory() as bin:
+            marker = Path(bin, "ran")
+            python = Path(bin, "python3")
+            python.write_text(f'#!/bin/sh\necho "$@" >"{marker}"\n')
+            python.chmod(0o755)
+            env = {"PATH": f"{bin}:{os.environ['PATH']}", "CACHEW_ACTION_PATH": "/action"}
+            subprocess.run(
+                ["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", script(cachew)], env=env, check=True
+            )
+            self.assertEqual(marker.read_text().strip(), "/action/checkout.py")
+
     def test_ssh_key_is_not_exposed_to_the_cachew_checkout(self):
         cachew = next(step for step in self.steps if step.get("id") == "cachew")
         self.assertNotIn("inputs.ssh-key }}", cachew["raw"])

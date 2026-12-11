@@ -634,6 +634,25 @@ class SessionTests(unittest.TestCase):
             if file.is_file():
                 self.assertNotIn(header.encode(), file.read_bytes(), file)
 
+    def test_an_activation_stopped_after_publishing_the_rewrite_leaves_the_wrapper_in_charge(self):
+        # Once the cache rewrite and token are in the job file, state.json must
+        # already say active: a wrapper that read active false would run Git
+        # directly with them, without its retry and TLS safeguards.
+        self.assertEqual(self.flow(), (True, True))
+        session = Path(self.env["CACHEW_SESSION_DIR"])
+        module = load_session()
+        env = dict(self.env, CACHEW_AVAILABLE="true", GITHUB_ACTION_PATH=str(fixtures.ACTION))
+        with patch.dict(os.environ, env, clear=True), patch.object(
+            module, "workspace_repositories", side_effect=RuntimeError("stopped")
+        ):
+            with self.assertRaises(RuntimeError):
+                module.activate(dict(env))
+        self.assertIn(f'[url "{self.fixture.cache.url}/git/', (session / "global.config").read_text())
+        state = json.loads((session / "state.json").read_text())
+        self.assertTrue(state["active"])
+        self.assertTrue(state["managed"])
+        self.finish()
+
     def test_disabled_cache_secondary_private_checkout_uses_its_current_token(self):
         self.fixture.repository("secondary")
         secondary_token = "secondary-private-token"
