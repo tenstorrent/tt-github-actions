@@ -28,7 +28,6 @@ from .extract_configs import (
     TrackedConfig,
 )
 
-
 # Maximum line length before truncation (very long lines are often JSON with embedded logs)
 MAX_LINE_LENGTH = 1000
 

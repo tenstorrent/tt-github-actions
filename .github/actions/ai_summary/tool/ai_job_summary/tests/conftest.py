@@ -18,7 +18,6 @@ from pathlib import Path
 
 import pytest
 
-
 FIXTURE_LOG_DIR = Path(__file__).parent / "fixtures" / "log_samples"
 FIXTURE_RESP_DIR = Path(__file__).parent / "fixtures" / "mock_responses"
 

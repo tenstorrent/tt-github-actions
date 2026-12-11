@@ -63,7 +63,6 @@ import re
 import subprocess
 import sys
 
-
 ACTION_REPO = "tenstorrent/tt-github-actions/.github/actions/cachew-checkout"
 # Where the action lived before it moved to tenstorrent/tt-github-actions.
 # --write repins these; --verify-pins rejects them.

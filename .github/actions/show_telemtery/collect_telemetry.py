@@ -5,6 +5,7 @@
 """
 Telemetry collection script that samples system statistics from /proc
 """
+
 import argparse
 import json
 import os
@@ -172,9 +173,9 @@ class ProcTelemetryCollector:
                                     "mountpoint": mountpoint,
                                     "free_bytes": free_bytes,
                                     "total_bytes": total_bytes,
-                                    "free_percent": round((free_bytes / total_bytes) * 100, 2)
-                                    if total_bytes > 0
-                                    else 0,
+                                    "free_percent": (
+                                        round((free_bytes / total_bytes) * 100, 2) if total_bytes > 0 else 0
+                                    ),
                                 }
                             )
                         except OSError:

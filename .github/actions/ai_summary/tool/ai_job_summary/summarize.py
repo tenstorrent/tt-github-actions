@@ -382,9 +382,7 @@ def format_infra_failure_markdown(job_name: str = "", job_url: str = "") -> str:
         label = ""
     header = f"### 🟣 INFRA FAILURE{' (' + label + ')' if label else ''}\n"
 
-    return (
-        header
-        + """
+    return header + """
 No workflow logs were produced. The runner or inference server likely failed before generating any output.
 
 #### Possible Causes
@@ -396,7 +394,6 @@ No workflow logs were produced. The runner or inference server likely failed bef
 #### Suggested Action
 Check the job's setup steps directly in the GitHub Actions UI for error messages from Docker pull, environment setup, or runner initialization steps.
 """
-    )
 
 
 def format_summary_markdown(

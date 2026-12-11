@@ -27,7 +27,6 @@ from ai_job_summary.summarize import (
 )
 from common.llm_client import LLMBadRequest, LLMResponse
 
-
 # ── _emoji ────────────────────────────────────────────────────────────────────
 
 

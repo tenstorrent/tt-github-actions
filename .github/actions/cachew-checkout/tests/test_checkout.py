@@ -25,7 +25,6 @@ import unittest
 from unittest.mock import patch
 import urllib.parse
 
-
 ACTION = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location("checkout", ACTION / "checkout.py")
 cachew_checkout = importlib.util.module_from_spec(spec)
@@ -475,9 +474,9 @@ class CheckoutTests(unittest.TestCase):
             "head": run("rev-parse", "HEAD"),
             "symbolic": symbolic,
             "refs": run("for-each-ref", "--format=%(refname) %(objectname)"),
-            "shallow": sorted((target / ".git/shallow").read_text().split())
-            if (target / ".git/shallow").exists()
-            else [],
+            "shallow": (
+                sorted((target / ".git/shallow").read_text().split()) if (target / ".git/shallow").exists() else []
+            ),
             "config": config(),
             "index": run("ls-files", "-s"),
             "skip-worktree": run("ls-files", "-t"),

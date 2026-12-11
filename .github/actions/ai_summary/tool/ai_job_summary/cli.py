@@ -33,7 +33,6 @@ from common.artifact_names import qualified_stem
 from common.llm_client import get_llm_client
 from .summarize import FailureSummary, format_infra_failure_markdown, format_summary_markdown, summarize_log
 
-
 # Pre-LLM phase (extraction + context gathering) is bounded by SIGALRM so a
 # pathological log can't block the whole job. The LLM call has its own 5min
 # timeout inside the OpenAI SDK; together that's the per-leg ceiling.

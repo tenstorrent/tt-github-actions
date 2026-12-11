@@ -2,6 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 """A published Blaze release (tt-shield's report_blaze-release_<job_id>.json): one benchmark_run per released leaf."""
+
 import copy
 import json
 from datetime import datetime, timezone
@@ -11,7 +12,6 @@ from unittest.mock import MagicMock
 
 import shared
 from benchmark import BlazeReleaseDataMapper, _get_mapper, create_json_from_report
-
 
 PUBLISHED_AT = datetime(2026, 10, 9, 16, 18, 55, tzinfo=timezone.utc)
 RELEASE = {

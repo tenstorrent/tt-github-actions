@@ -16,7 +16,6 @@ import subprocess
 import tempfile
 import unittest
 
-
 ACTION = Path(__file__).resolve().parents[1] / "action.yml"
 CONTEXT = re.compile(r"\b(runner|env|inputs|steps)\.([\w.-]+)")
 

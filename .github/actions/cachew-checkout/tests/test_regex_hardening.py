@@ -17,14 +17,12 @@ import sys
 import textwrap
 import unittest
 
-
 ACTION = Path(__file__).resolve().parents[1]
 MODULES = ("checkout", "migrate", "session")
 
 # Runs every compiled pattern of the modules against repeated pieces followed by
 # a character that makes the match fail, and prints the slowest calls.
-PROBE = textwrap.dedent(
-    r"""
+PROBE = textwrap.dedent(r"""
     import importlib.util, itertools, json, re, sys, time
     from pathlib import Path
 
@@ -53,8 +51,7 @@ PROBE = textwrap.dedent(
                         slow.append([f"{name}.{attr}", method.__name__, piece, tail, round(elapsed, 3)])
                         break
     print(json.dumps(slow))
-    """
-)
+    """)
 
 
 class BacktrackingTests(unittest.TestCase):

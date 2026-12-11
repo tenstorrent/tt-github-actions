@@ -863,14 +863,16 @@ class ShieldBenchmarkDataMapper(_BenchmarkDataMapper):
                     input_seq_length=input_seq,
                     output_seq_length=output_seq,
                     dataset_name=(
-                        benchmark.get("name")
-                        or benchmark.get("label")
-                        or benchmark.get("scenario")
-                        or benchmark.get("public_dataset")
-                        or model_name
-                    )
-                    if from_sections
-                    else benchmark.get("model_id"),
+                        (
+                            benchmark.get("name")
+                            or benchmark.get("label")
+                            or benchmark.get("scenario")
+                            or benchmark.get("public_dataset")
+                            or model_name
+                        )
+                        if from_sections
+                        else benchmark.get("model_id")
+                    ),
                     batch_size=batch,
                     config_params=config_params if not from_sections else (config_params or None),
                     docker_image=(model_spec_data or {}).get("docker_image") or job.docker_image,

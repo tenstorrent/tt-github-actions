@@ -22,7 +22,6 @@ from pathlib import Path
 
 import yaml
 
-
 # Default repo path mappings - can be overridden via env vars or config
 # Maps path prefixes to repo names for identification
 DEFAULT_PATH_PREFIXES = {

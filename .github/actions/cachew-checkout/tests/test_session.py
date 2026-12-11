@@ -15,7 +15,6 @@ import urllib.parse
 import test_action
 import test_checkout as fixtures
 
-
 NODE = shutil.which("node")
 STEPS = {step["id"]: step for step in test_action.steps() if "id" in step}
 

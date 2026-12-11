@@ -24,7 +24,6 @@ import sys
 import time
 import unittest
 
-
 # The counts unittest's summary line can carry, in its order.
 COUNTS = ("failures", "errors", "skipped", "expected failures", "unexpected successes")
 

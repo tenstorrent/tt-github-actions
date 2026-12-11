@@ -13,7 +13,6 @@ import subprocess
 import tempfile
 import unittest
 
-
 ACTION = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location("migrate", ACTION / "migrate.py")
 migrate = importlib.util.module_from_spec(spec)
