@@ -85,6 +85,7 @@ def mode(context):
     with tempfile.NamedTemporaryFile() as output:
         env = {
             "PATH": os.environ["PATH"],
+            "GITHUB_ACTION_PATH": str(ACTION.parent),
             "GITHUB_OUTPUT": output.name,
             "CACHEW_INPUT": context.get("inputs.cachew", ""),
         }
