@@ -214,7 +214,7 @@ def get_pydantic_optest_from_pytest_testcase_(
             shapes_list = ast.literal_eval(input_shapes_str)
             dtypes_list = ast.literal_eval(input_dtypes_str)
 
-            for (shape, dtype) in zip(shapes_list, dtypes_list):
+            for shape, dtype in zip(shapes_list, dtypes_list):
                 if not isinstance(shape, (list, tuple)):
                     shape = [shape]  # Handle single dimension
 

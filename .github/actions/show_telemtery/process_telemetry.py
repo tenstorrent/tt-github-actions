@@ -6,6 +6,7 @@
 Process telemetry data collected by collect_telemetry.py and generate charts
 for GitHub job summary.
 """
+
 import argparse
 import json
 import os

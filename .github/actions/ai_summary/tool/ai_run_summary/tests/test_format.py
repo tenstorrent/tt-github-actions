@@ -18,7 +18,6 @@ from ai_run_summary.format import (
 )
 from ai_run_summary.models import CategoryStats, ParsedJobSummary, RunNarrative, RunStats
 
-
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------

@@ -11,7 +11,6 @@ from pydantic import ValidationError
 from shared import failure_happened
 import json
 
-
 CATEGORY = "parameter_support"
 OWNER = "tt-shield"
 

@@ -162,9 +162,9 @@ def parse_narrative_response(
         reason = f"hit max_tokens ({_NARRATIVE_MAX_TOKENS}) and was cut off" if truncated else "was not valid JSON"
         print(f"Warning: LLM response {reason}, using raw response as fallback", file=sys.stderr)
         return RunNarrative(
-            overall_health=response_text[:_FALLBACK_HEALTH_MAX_LEN]
-            if response_text
-            else "Unable to generate narrative.",
+            overall_health=(
+                response_text[:_FALLBACK_HEALTH_MAX_LEN] if response_text else "Unable to generate narrative."
+            ),
             dominant_cause="",
             attribution_verdict="",
             raw_response=response_text,

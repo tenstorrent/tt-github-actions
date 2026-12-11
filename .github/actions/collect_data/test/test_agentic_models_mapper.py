@@ -2,6 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 """agentic-models perf reports (report_perf_<stage>_<job_id>.json) use the Forge report shape."""
+
 from datetime import datetime, timezone
 from unittest.mock import MagicMock
 

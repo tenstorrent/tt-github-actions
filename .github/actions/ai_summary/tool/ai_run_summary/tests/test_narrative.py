@@ -12,7 +12,6 @@ from ai_run_summary.narrative import build_run_prompt, generate_narrative, parse
 from ai_run_summary.models import CategoryStats, ParsedJobSummary, RunNarrative, RunStats
 from common.llm_client import LLMResponse
 
-
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------

@@ -26,7 +26,6 @@ from ai_job_summary.cli import main, _resolve_log_dirs, _job_id_from_url
 
 from .conftest import FIXTURE_LOG_DIR, FIXTURE_RESP_DIR
 
-
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
 
@@ -525,15 +524,13 @@ class TestSuccess:
         _write_log(
             tmp_path / "run_logs",
             "run.log",
-            textwrap.dedent(
-                """\
+            textwrap.dedent("""\
             2026-03-15 09:00:00,000 - run.py:100 - INFO: Starting server
             2026-03-15 09:00:01,000 - server.py:50 - INFO: Server started on port 8000
             2026-03-15 09:01:30,500 - run_workflows.py:101 - INFO: workflow: benchmarks completed with return code: 0
             2026-03-15 09:02:46,000 - run.py:550 - INFO: All workflows completed successfully
             [==tt-log-finish-line==] exit_code=0
-        """
-            ),
+        """),
         )
         _write_log(tmp_path / "docker_server", "server.log", "INFO: vLLM server ready\nINFO: Serving requests\n")
         return tmp_path
@@ -643,14 +640,12 @@ class TestLLMCrashOverride:
         _write_log(
             tmp_path / "run_logs",
             "run.log",
-            textwrap.dedent(
-                """\
+            textwrap.dedent("""\
             error: unrecognized arguments: --num-scheduler-steps
             2026-03-23 01:18:53 - run_workflows.py:108 - ERROR: workflow: evals, failed with return code: 1
             2026-03-23 01:39:05 - run_workflows.py:108 - ERROR: workflow: benchmarks, failed with return code: 1
             Process completed with exit code 1
-        """
-            ),
+        """),
         )
         _write_log(tmp_path / "docker_server", "server.log", "INFO: server starting\n")
         config = _config_json(tmp_path, ["run_logs", "docker_server"])
@@ -710,13 +705,11 @@ class TestPromptPersisted:
         _write_log(
             tmp_path / "run_logs",
             "run.log",
-            textwrap.dedent(
-                """\
+            textwrap.dedent("""\
             error: unrecognized arguments: --num-scheduler-steps
             2026-03-23 01:18:53 - run_workflows.py:108 - ERROR: workflow: evals, failed with return code: 1
             Process completed with exit code 1
-        """
-            ),
+        """),
         )
         _write_log(tmp_path / "docker_server", "server.log", "INFO: server starting\n")
         return _config_json(tmp_path, ["run_logs", "docker_server"])
