@@ -970,8 +970,11 @@ def tracked_consumers(root, exclude=()):
 
 def pinned_files(root, exclude=()):
     """Every file whose uses: lines GitHub runs: the migrated workflow and action
-    directories, and composite actions (action.yml/action.yaml) anywhere."""
-    paths = set(tracked_consumers(root, exclude))
+    directories, and composite actions (action.yml/action.yaml) anywhere. The
+    root's .github/workflows and .github/actions are checked whatever "exclude"
+    says: GitHub runs them, and the config sits in the repository a change can
+    edit, so excluding them would let that change pass an unpinned reference."""
+    paths = set(tracked_consumers(root))
     tracked = subprocess.check_output(["git", "ls-files", "-z"], cwd=root).decode().split("\0")
     for value in tracked:
         if value and not under(value, exclude) and Path(value).name in ("action.yml", "action.yaml"):

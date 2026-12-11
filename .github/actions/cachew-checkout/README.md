@@ -210,8 +210,13 @@ its cache rewrite. Whichever way the wrapper then runs a command, as it is or
 upstream, the command may still reach the cache on its own: a lazy fetch,
 `git lfs`, a remote whose URL names the cache. Under the variable or under such
 a setting, the wrapper clears cachew's token headers for the command, so those
-requests carry no token; a private repository's read through the cache then
-fails with a 401 and no upstream retry.
+requests carry no token; a private repository's read through a remote that
+names the cache then fails with a 401 and no upstream retry. A command other
+than a clone, fetch or `ls-remote` (`git show` with a lazy fetch, `git lfs`, a
+checkout whose LFS filter downloads) runs against a copy of the job's file
+without the cache rewrite and without the token headers, so its reads go
+upstream: git-lfs ignores the empty values that clear them for Git. `git config` and
+`git lfs install`/`uninstall` keep the job's file, so their writes are not lost.
 
 The shim on `PATH` starts the wrapper only when it has to: for the network
 commands and aliases, for any command when `GIT_SSL_NO_VERIFY`,
@@ -220,7 +225,10 @@ option names an `http.*` setting or an include, and for any other command
 (`git checkout`, `git show`, `git lfs`) when the job's files hold a weakening
 `http.<url>.*` setting. To find that out, the shim runs one `git config` before
 each command it would otherwise pass straight to Git. One case stays
-uncovered: Git run by its full path.
+uncovered: Git run by its full path. With `GIT_SSL_NO_VERIFY` set, such a
+command sends the cache token to the cache without verifying its certificate,
+since no Git setting outranks the variable: set the variable only for commands
+run through `git` on `PATH`.
 The action's own `git config` calls ignore the legacy `GIT_CONFIG` variable,
 which names one file for `git config` alone to read and write: the job's
 commands keep it.
@@ -477,7 +485,10 @@ plain `actions/checkout` where cachew can never serve the checkout:
   `action_sha`: set the pin in the `.md` source and recompile with
   `gh aw compile`;
 - paths under an `exclude` entry, a directory (`tools` excludes `tools/`, not
-  `tools-extra/`) or a single file;
+  `tools-extra/`) or a single file. `--verify-pins` still checks the root's
+  `.github/workflows` and `.github/actions`, which GitHub runs whatever the
+  config says: keep a step there as plain `actions/checkout` with
+  `# cachew: keep` instead;
 - this action's own directory, `.github/actions/cachew-checkout`, whose
   fallback `actions/checkout` step would otherwise become a call to itself.
   Add any copy kept elsewhere to `exclude`. `--verify-pins` still reads it;

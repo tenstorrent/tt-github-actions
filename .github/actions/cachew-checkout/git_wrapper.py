@@ -189,9 +189,12 @@ class UpstreamView:
     """A private copy of the job's global configuration without the cache rewrite.
 
     Also used once the session is disabled: until every rewrite is removed
-    (a concurrent disable, or a locked file), the recorded keys are still there."""
+    (a concurrent disable, or a locked file), the recorded keys are still there.
+    With tokens=False the copy also loses cachew's token headers, for a command
+    whose requests may not be verified: git-lfs ignores the empty extraHeader
+    value that clears them for Git, so only a file without them keeps it safe."""
 
-    def __init__(self, real_git, environ, session, state):
+    def __init__(self, real_git, environ, session, state, tokens=True):
         self.path = None
         self.environ = environ
         if not state.get("managed"):
@@ -204,7 +207,7 @@ class UpstreamView:
             try:
                 with os.fdopen(descriptor, "wb") as target:
                     shutil.copyfileobj(source, target)
-                remove_managed(real_git, self.path, state, environ, rewrites_only=True)
+                remove_managed(real_git, self.path, state, environ, rewrites_only=tokens)
             except BaseException:
                 self.path.unlink(missing_ok=True)
                 raise
@@ -916,6 +919,21 @@ def run(arguments, environ):
             remove_cache_keys(real_git, session, load_state(session, environ), environ)
         return result
 
+    def run_direct():
+        # A command whose requests may not be verified, or may follow a
+        # redirect, runs against a copy without cachew's token headers:
+        # git-lfs, a filter it starts, ignores the empty values that clear
+        # them for Git. Not for a command that only writes configuration, which
+        # must reach the job's file, not the throwaway copy.
+        writes_config = command == "config" or arguments[index : index + 2] in (
+            ["lfs", "install"],
+            ["lfs", "uninstall"],
+        )
+        if direct is environ or writes_config:
+            return subprocess.call([real_git, *arguments], env=direct)
+        with UpstreamView(real_git, direct, session, state, tokens=False) as upstream:
+            return subprocess.call([real_git, *arguments], env=upstream)
+
     if disabled:
         if state.get("managed"):
             # The disable could not remove every key (the file was locked, or a
@@ -923,32 +941,32 @@ def run(arguments, environ):
             # read the job file, not the upstream view, and would follow a
             # leftover rewrite to the failed cache with no retry.
             state = remove_cache_keys(real_git, session, state, environ)
-        with UpstreamView(real_git, direct, session, state) as upstream:
+        with UpstreamView(real_git, direct, session, state, tokens=direct is environ) as upstream:
             return done(subprocess.call([real_git, *arguments], env=upstream))
     if shell_alias:
         # Git runs a shell alias's commands itself, past this wrapper, so they get
         # no cache attempt and no retry: its reads and pushes all go upstream.
-        with UpstreamView(real_git, direct, session, state) as upstream:
+        with UpstreamView(real_git, direct, session, state, tokens=direct is environ) as upstream:
             return subprocess.call([real_git, *arguments], env=upstream)
 
     if command in NETWORK_COMMANDS and direct_network_operation(real_git, arguments, index, environ):
-        with UpstreamView(real_git, direct, session, state) as upstream:
+        with UpstreamView(real_git, direct, session, state, tokens=direct is environ) as upstream:
             return done(subprocess.call([real_git, *arguments], env=upstream))
     if command not in ("clone", "fetch", "ls-remote"):
-        return subprocess.call([real_git, *arguments], env=direct)
+        return run_direct()
     remotes = fetch_remotes(real_git, arguments, index, reading) if command == "fetch" else None
     if remotes is None and not reaches_cache(real_git, arguments, index, environ, state.get("cache")):
-        return subprocess.call([real_git, *arguments], env=direct)
+        return run_direct()
     if remotes is not None and not all(
         reaches_cache(real_git, arguments, index, environ, state.get("cache"), remote) for remote in remotes
     ):
         # One remote's failure could not be told from the cache's, so a fetch that
         # also reads elsewhere goes upstream once, without the cache rewrite.
-        with UpstreamView(real_git, direct, session, state) as upstream:
+        with UpstreamView(real_git, direct, session, state, tokens=direct is environ) as upstream:
             return done(subprocess.call([real_git, *arguments], env=upstream))
     if setting:
         print(f"Cachew is skipped for this operation: {setting} could weaken requests to the cache.", file=sys.stderr)
-        with UpstreamView(real_git, direct, session, state) as upstream:
+        with UpstreamView(real_git, direct, session, state, tokens=direct is environ) as upstream:
             return done(subprocess.call([real_git, *arguments], env=upstream))
     head = FetchHead(real_git, arguments, index, environ) if command == "fetch" else None
     result, errors = cache_attempt(real_git, arguments, environ, index)
@@ -968,7 +986,7 @@ def run(arguments, environ):
         print("Cachew is unavailable; removed the job's cache rewrite and retrying upstream once.", file=sys.stderr)
     else:
         print("Cachew read did not succeed; retrying this operation upstream once.", file=sys.stderr)
-    with UpstreamView(real_git, direct, session, state) as upstream:
+    with UpstreamView(real_git, direct, session, state, tokens=direct is environ) as upstream:
         return done(subprocess.call([real_git, *arguments], env=upstream))
 
 

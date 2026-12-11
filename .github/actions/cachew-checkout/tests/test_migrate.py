@@ -1098,6 +1098,17 @@ class RepositoryTests(unittest.TestCase):
         code, out = self.run_main("--verify-pins")
         self.assertEqual(code, 0, out)
 
+    def test_exclude_cannot_switch_off_verify_pins_for_the_workflows_github_runs(self):
+        # The config is in the repository a pull request edits: an exclude entry
+        # for the root's workflows must not let that change pass an unpinned ref.
+        self.write_config({"action_sha": SHA, "exclude": [".github/workflows", ".github/actions"]})
+        unpinned = self.root / ".github/workflows/unpinned.yml"
+        unpinned.write_text(JOB + "      - uses: tenstorrent/tt-github-actions/.github/actions/cachew-checkout@main\n")
+        subprocess.run(["git", "-C", str(self.root), "add", "-A"], check=True)
+        code, out = self.run_main("--verify-pins")
+        self.assertEqual(code, 1, out)
+        self.assertIn(".github/workflows/unpinned.yml", out)
+
     def test_verify_pins_reads_workflow_suffixes_in_any_case(self):
         upper = self.root / ".github/workflows/upper.YML"
         upper.write_text(

@@ -652,6 +652,24 @@ class SessionTests(unittest.TestCase):
         self.assertTrue(state["managed"])
         self.finish()
 
+    @unittest.skipUnless(shutil.which("git-lfs"), "git-lfs is required")
+    def test_git_lfs_sends_the_cache_no_token_when_tls_verification_is_off(self):
+        # git-lfs honours GIT_SSL_NO_VERIFY and follows cachew's rewrite, but
+        # ignores the empty extraHeader values that clear the token for Git.
+        self.assertEqual(self.flow(), (True, True))
+        env = dict(self.env, GIT_SSL_NO_VERIFY="1")
+        before = len(self.fixture.cache.requests)
+        subprocess.run(
+            ["git", "-C", "checkout", "lfs", "locks"],
+            cwd=self.fixture.workspace,
+            env=env,
+            capture_output=True,
+            timeout=60,
+        )
+        sent = [path for _, path, auth in self.fixture.cache.requests[before:] if auth]
+        self.assertEqual(sent, [])
+        self.finish()
+
     def test_disabled_cache_secondary_private_checkout_uses_its_current_token(self):
         self.fixture.repository("secondary")
         secondary_token = "secondary-private-token"

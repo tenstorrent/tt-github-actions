@@ -1156,7 +1156,8 @@ class DownstreamGitTests(unittest.TestCase):
     def test_a_command_that_turns_off_verification_sends_the_cache_no_token(self):
         # GIT_SSL_NO_VERIFY overrides http.sslVerify. A command the wrapper does
         # not route (here a lazy fetch of a clone Git made by its full path, so
-        # unpinned) would send the cache its token over an unverified connection.
+        # unpinned) would send the cache its token over an unverified connection:
+        # it runs without the rewrite or the token, so its lazy fetch goes upstream.
         self.history("lazy")
         destination = self.root / "lazy"
         url = self.upstream.url + "/org/lazy"
@@ -1167,8 +1168,7 @@ class DownstreamGitTests(unittest.TestCase):
         env = dict(self.env, GIT_SSL_NO_VERIFY="")
         result = self.git_result("-C", str(destination), "show", "HEAD~1:content.txt", env=env)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertGreater(len(self.cache.requests), requests)
-        self.assertEqual({auth for _, _, auth in self.cache.requests[requests:]}, {None})
+        self.assertEqual([auth for _, _, auth in self.cache.requests[requests:] if auth], [])
 
     def test_no_route_sends_the_cache_a_token_over_a_weakened_request(self):
         # Whichever way the wrapper runs a command, as it is or upstream, the
@@ -1193,8 +1193,10 @@ class DownstreamGitTests(unittest.TestCase):
                 requests = len(self.cache.requests)
                 result = self.git_result(*arguments, env=env)
                 self.assertEqual(result.returncode, 0, result.stderr)
-                self.assertGreater(len(self.cache.requests), requests)
-                self.assertEqual({auth for _, _, auth in self.cache.requests[requests:]}, {None})
+                if not name.startswith("as it is"):
+                    # Its remote names the cache; run as it is, the lazy fetch goes upstream.
+                    self.assertGreater(len(self.cache.requests), requests)
+                self.assertEqual([auth for _, _, auth in self.cache.requests[requests:] if auth], [])
 
     def test_a_clones_own_settings_that_weaken_cache_requests_keep_it_off_the_cache(self):
         # git clone applies its -c/--config options, and the configuration of its
