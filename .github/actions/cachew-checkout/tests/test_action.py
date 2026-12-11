@@ -264,7 +264,7 @@ class RunnerGateTests(unittest.TestCase):
             marker = Path(bin, "ran")
             python = Path(bin, "python3")
             python.write_text(f'#!/bin/sh\necho "$@" >"{marker}"\n')
-            python.chmod(0o755)
+            python.chmod(0o700)
             env = {"PATH": f"{bin}:{os.environ['PATH']}", "CACHEW_ACTION_PATH": "/action"}
             subprocess.run(
                 ["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", script(cachew)], env=env, check=True
