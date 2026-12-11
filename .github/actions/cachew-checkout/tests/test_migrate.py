@@ -1002,6 +1002,8 @@ class RepositoryTests(unittest.TestCase):
             "tenstorrent//tt-github-actions/.github/actions/cachew-checkout",
             "tenstorrent/tt-github-actions/.github/./actions/cachew-checkout",
             "tenstorrent/tt-github-actions/.github/actions/../actions/cachew-checkout",
+            "tenstorrent/tt-github-actions/.github/actions/other/../cachew-checkout",
+            "tenstorrent/tt-github-actions/../tt-metal/.github/actions/cachew-checkout",
             "tenstorrent/tt-github-actions/.github\\actions\\cachew-checkout",
             "tenstorrent\\tt-github-actions/.github\\actions\\cachew-checkout",
             "tenstorrent/tt-metal//.github/actions/cachew-checkout",
@@ -1015,6 +1017,8 @@ class RepositoryTests(unittest.TestCase):
         for fine in (
             f"tenstorrent/tt-github-actions/.github//actions/cachew-checkout@{SHA}",
             "tenstorrent/tt-github-actions/.github/actions/other@main",
+            # Another action, spelled with . or ..: not this one.
+            "tenstorrent/tt-github-actions/.github/actions/./collect_data@main",
         ):
             with self.subTest(fine=fine):
                 workflow.write_text(good.replace(line, f"- uses: {fine}"))

@@ -774,6 +774,17 @@ class DownstreamGitTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assert_lazy_fetch_skips_dead_cache(repo, "hist", "FETCH_HEAD~1:content.txt")
 
+    def test_a_filtered_clone_that_bypasses_the_cache_for_itself_is_pinned(self):
+        # A rewrite given for the clone alone keeps it off the cache, but its
+        # origin still matches the job's rewrite afterwards: unpinned, its lazy
+        # fetches would go to the cache with no upstream retry.
+        self.history("bypass")
+        repo = self.root / "bypass"
+        url = self.upstream.url + "/org/bypass"
+        result = self.git_result("-c", f"url.{url}.insteadOf={url}", "clone", "--filter=blob:none", url, str(repo))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assert_lazy_fetch_skips_dead_cache(repo, "bypass", "HEAD~1:content.txt")
+
     def test_filtered_submodules_are_pinned(self):
         kid = self.history("kid")
         self.git_fixture.repository("top", [("kid-name", "deps/kid", "../kid", kid)])

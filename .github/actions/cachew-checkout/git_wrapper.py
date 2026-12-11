@@ -956,7 +956,9 @@ def run(arguments, environ):
         return run_direct()
     remotes = fetch_remotes(real_git, arguments, index, reading) if command == "fetch" else None
     if remotes is None and not reaches_cache(real_git, arguments, index, environ, state.get("cache")):
-        return run_direct()
+        # A clone that misses the cache only for this command (a command-scoped
+        # rewrite) keeps an origin the job's rewrite reaches: it is pinned too.
+        return done(run_direct())
     if remotes is not None and not all(
         reaches_cache(real_git, arguments, index, environ, state.get("cache"), remote) for remote in remotes
     ):

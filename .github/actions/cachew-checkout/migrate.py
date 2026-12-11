@@ -1152,8 +1152,20 @@ def action_reference(value):
         return None
     rest = tuple(segments[2:])
     if "." in rest or ".." in rest:
-        # They resolve on the runner's disk, to the action's directory or any other.
-        return False, False, ref, "its path has . or .. segments"
+        # They resolve on the runner's disk, to the action's directory or any
+        # other: rejected when they resolve to the action or out of the
+        # repository (where any action could be), left alone otherwise.
+        resolved = []
+        for segment in rest:
+            if segment == "..":
+                if not resolved:
+                    return False, False, ref, "its path has . or .. segments"
+                resolved.pop()
+            elif segment != ".":
+                resolved.append(segment)
+        if tuple(resolved[: len(expected)]) == expected:
+            return False, False, ref, "its path has . or .. segments"
+        return None
     if rest[: len(expected)] != expected:
         return None
     return tuple(segments[:2]) != ACTION_OWNER_REPO, len(rest) > len(expected), ref, None
