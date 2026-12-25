@@ -8,6 +8,7 @@ import math
 import os
 import pathlib
 import json
+import re
 from loguru import logger
 from pydantic import ValidationError
 from pydantic_models import BenchmarkMeasurement, CompleteBenchmarkRun
@@ -1494,6 +1495,145 @@ class BlazeReleaseDataMapper(_BenchmarkDataMapper):
         return runs
 
 
+class ArmoryBenchmarkDataMapper(ShieldBenchmarkDataMapper):
+    """Maps tt-armory's tti_report.json, a graded report with tt-inference-server's fields and armory's metric names.
+
+    One run per test record, and the acceptance run of any Shield report. Every number a test measured is stored, so a
+    new armory metric needs no change here. A speed metric that the tables already hold under tt-inference-server's name
+    is stored under that name; any other keeps armory's, with a statistic in front: `isl.p95` is `p95_isl`. The limits a
+    metric was graded against are not measurements: they go into config_params.
+    """
+
+    # A section of another kind is stored as "benchmark". A Harbor benchmark is an eval: its score is a success rate.
+    _RUN_TYPES = {"evals": "eval", "agentic": "eval", "agentic_traces": "agentic_traces"}
+    # Functional checks. The acceptance run has their verdict.
+    _CHECK_KINDS = {"endpoint_smoke", "conformance"}
+
+    _STORED_NAMES = {
+        "benchmark": {
+            "ttft.p50": "p50_ttft",
+            "ttft.p99": "p99_ttft",
+            "input_throughput": "tps_input_throughput",
+            "output_throughput": "tps_output_throughput",
+            "total_token_throughput": "tps_total_throughput",
+            "completed_requests": "num_successful",
+        },
+        "agentic_traces": {
+            "ttft.p50": "median_ttft_ms",
+            "tpot.p50": "median_tpot_ms",
+            "e2el.p50": "median_e2el_ms",
+            "input_throughput": "input_token_throughput",
+            "output_throughput": "output_token_throughput",
+            "tput_user.mean": "output_token_throughput_per_user",
+            "tput_user.p50": "median_output_token_throughput_per_user",
+            "e2e_tput_user.mean": "e2e_output_token_throughput_per_user",
+            "completed_requests": "completed",
+            "failed_requests": "error_request_count",
+            "context_overflow_requests": "context_overflow_count",
+            "prefix_cache_hit_pct": "measured_prefix_cache_hit_pct",
+        },
+    }
+    _LATENCIES = ("ttft", "tpot", "itl", "e2el")  # all in ms
+    _STATISTIC = re.compile(r"(.+)\.(mean|std|min|max|p\d+)")
+    # `<metric>_baseline`, `<metric>_threshold_check`, `<check id>_check`: what grading wrote next to a metric.
+    _GRADING_KEY = re.compile(r".+_(baseline|threshold)(_.+)?|.+_(check|waiver)(_\d+)?")
+    _RECORD_KEYS = {"test_name", "name", "task_name", "status", "attempts", "reason"}
+    # What armory counts itself for a limit. The test's own failed_requests says the same.
+    _CORE_COUNTS = ("requests.", "checks.")
+    # The name of a point says its lengths and load: `text-perf/i128-o32-c1`, `.../i128-o32-cmax (concurrency 9)`.
+    _POINT = re.compile(r"\bi(\d+)-o(\d+)-c(\d+|max)\b(?:.*\(concurrency (\d+)\))?")
+    # The status is after waivers. The numbers are tt-inference-server's: 1 not graded, 2 passed, 3 failed.
+    _ACCURACY_CHECK = {"pass": 2, "fail": 3, "error": 3, "skip": 1}
+
+    @staticmethod
+    def is_armory(report_data) -> bool:
+        return bool((report_data.get("metadata") or {}).get("armory_version"))
+
+    def map_benchmark_data(
+        self, pipeline, job_id, report_data, model_spec_data=None
+    ) -> List[CompleteBenchmarkRun] | None:
+        job = self._get_job(pipeline, job_id)
+        if job is None:
+            return None
+        metadata = report_data["metadata"]
+        try:
+            runs = [
+                self._map_record(pipeline, job, metadata, section["kind"], record, model_spec_data or {})
+                for section in report_data.get("sections") or []
+                if section["kind"] not in self._CHECK_KINDS
+                for record in section["data"].get("evals_summary") or section["data"].get("records") or []
+            ]
+            # A test that measured nothing, such as one that ended in an error, is in the acceptance run only.
+            runs = [run for run in runs if any(m.name != "elapsed_seconds" for m in run.measurements)]
+            return runs + self._process_acceptance_criteria(pipeline, job, report_data, metadata, model_spec_data)
+        except ValidationError as e:
+            failure_happened()
+            logger.error(f"Validation error: {e}")
+            return None
+
+    def _map_record(self, pipeline, job, metadata, kind, record, model_spec_data):
+        run_type = self._RUN_TYPES.get(kind, "benchmark")
+        measured, grading = {}, {}
+        for key, value in record.items():
+            if self._GRADING_KEY.fullmatch(key):
+                grading[key] = value
+            elif key in self._RECORD_KEYS or key.startswith(self._CORE_COUNTS):
+                continue
+            elif isinstance(value, (int, float)):
+                measured[self._stored_name(run_type, key)] = value
+
+        if run_type == "eval":
+            if kind == "agentic" and "score" not in measured:
+                # In percent, as every eval's score. A trial that got no reward counts as 0.
+                share = record.get("accuracy", record.get("mean_reward_all_trials"))
+                measured["score"] = None if share is None else share * 100
+            if measured.get("score") is not None:
+                measured["accuracy_check"] = self._ACCURACY_CHECK.get(record.get("status"), 1)
+        elif run_type == "benchmark" and "num_successful" in measured:
+            measured["num_requests"] = measured["num_successful"] + measured.get("failed_requests", 0)
+
+        name = record.get("task_name") or record.get("name") or record.get("test_name")
+        point = self._POINT.search(name or "")
+        input_length, output_length, load, max_load = point.groups() if point else (None,) * 4
+        config_params = {
+            **model_spec_data,
+            "report_section_kind": kind,
+            "armory_version": metadata["armory_version"],
+            "report_id": metadata.get("report_id"),
+            "model_impl": metadata.get("model_impl"),
+            **{key: record.get(key) for key in ("test_name", "status", "attempts", "reason")},
+            "grading": grading or None,
+        }
+        return self._create_complete_benchmark_run(
+            pipeline=pipeline,
+            job=job,
+            data=record,
+            run_type=run_type,
+            measurements=self._create_measurements(
+                job, "eval" if run_type == "eval" else "benchmark", measured, list(measured)
+            ),
+            device_info=metadata.get("device"),
+            model_name=self._format_model_name(metadata, model_spec_data),
+            model_type=model_spec_data.get("model_type"),
+            docker_image=model_spec_data.get("docker_image"),
+            dataset_name=name,
+            input_seq_length=input_length,
+            output_seq_length=output_length,
+            batch_size=max_load if load == "max" else load,
+            config_params={key: value for key, value in config_params.items() if value is not None},
+        )
+
+    def _stored_name(self, run_type, key) -> str:
+        stored = self._STORED_NAMES.get(run_type, {}).get(key)
+        if stored:
+            return stored
+        statistic = self._STATISTIC.fullmatch(key)
+        if not statistic:
+            return key
+        metric, word = statistic.groups()
+        return f"{word}_{metric}_ms" if metric in self._LATENCIES else f"{word}_{metric}"
+
+
 _REPORT_TYPE_MAPPERS = {
     ("tt-shield", "blaze_release"): BlazeReleaseDataMapper,
     ("tt-shield", "vllm_bench_serve"): VllmBenchmarkDataMapper,
@@ -1519,6 +1659,8 @@ def _get_mapper(pipeline_project, report_data):
     mapper_cls = _REPORT_TYPE_MAPPERS.get((pipeline_project, report_type))
     if mapper_cls:
         return mapper_cls()
+    if pipeline_project == "tt-shield" and ArmoryBenchmarkDataMapper.is_armory(report_data):
+        return ArmoryBenchmarkDataMapper()
     mapper_cls = _PROJECT_MAPPERS.get(pipeline_project)
     if mapper_cls:
         return mapper_cls()
