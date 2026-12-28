@@ -1545,10 +1545,6 @@ class ArmoryBenchmarkDataMapper(ShieldBenchmarkDataMapper):
     # The status is after waivers. The numbers are tt-inference-server's: 1 not graded, 2 passed, 3 failed.
     _ACCURACY_CHECK = {"pass": 2, "fail": 3, "error": 3, "skip": 1}
 
-    @staticmethod
-    def is_armory(report_data) -> bool:
-        return bool((report_data.get("metadata") or {}).get("armory_version"))
-
     def map_benchmark_data(
         self, pipeline, job_id, report_data, model_spec_data=None
     ) -> List[CompleteBenchmarkRun] | None:
@@ -1640,6 +1636,7 @@ _REPORT_TYPE_MAPPERS = {
     ("tt-inference-server", "vllm_bench_serve"): VllmBenchmarkDataMapper,
     ("tt-shield", "guidellm_benchmark"): GuideLLMBenchmarkDataMapper,
     ("tt-inference-server", "guidellm_benchmark"): GuideLLMBenchmarkDataMapper,
+    ("tt-shield", "armory"): ArmoryBenchmarkDataMapper,
 }
 
 
@@ -1654,13 +1651,17 @@ _PROJECT_MAPPERS = {
 }
 
 
+def _get_report_type(report_data):
+    # tt-armory's tti_report.json names no type: only its metadata tells it from tt-inference-server's report.
+    if (report_data.get("metadata") or {}).get("armory_version"):
+        return "armory"
+    return report_data.get("report_type")
+
+
 def _get_mapper(pipeline_project, report_data):
-    report_type = report_data.get("report_type")
-    mapper_cls = _REPORT_TYPE_MAPPERS.get((pipeline_project, report_type))
+    mapper_cls = _REPORT_TYPE_MAPPERS.get((pipeline_project, _get_report_type(report_data)))
     if mapper_cls:
         return mapper_cls()
-    if pipeline_project == "tt-shield" and ArmoryBenchmarkDataMapper.is_armory(report_data):
-        return ArmoryBenchmarkDataMapper()
     mapper_cls = _PROJECT_MAPPERS.get(pipeline_project)
     if mapper_cls:
         return mapper_cls()

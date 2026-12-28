@@ -128,6 +128,8 @@ def clean_failure_flag():
 def runs():
     pipeline = MagicMock(
         project="tt-shield",
+        pipeline_start_ts="2026-01-02T03:00:30Z",
+        pipeline_end_ts="2026-01-02T03:21:00Z",
         git_commit_hash="a" * 40,
         pipeline_submission_ts="2026-01-02T03:00:00Z",
         git_branch_name="main",
